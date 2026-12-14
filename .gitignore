@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+*.pem
+*.key
+_backup/
+*.bak*
+*.log
+*.jsonl
+audit-output/
+.DS_Store
