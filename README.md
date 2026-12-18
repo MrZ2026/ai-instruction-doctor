@@ -1,10 +1,16 @@
 # AI Instruction Doctor
 
-## Your model got an upgrade. Did its instructions?
+## Did you accidentally teach your new model to act like your old one?
 
-A one-line edit starts with ten documents. A research task stops for approval after every step. A skill saves a file when you only asked for an answer.
+Your old model kept going off track, so you added a line to `AGENTS.md`:
 
-**Find the rules behind that behavior.** AI Instruction Doctor checks your coding assistant’s instructions, skills, accessible memory and configuration. It shows what to change, what to keep and where the evidence is missing.
+> Stop after every step and ask me before continuing.
+
+Now your new model stops halfway through a task to ask, *“Should I keep going?”* The model changed. The workaround stayed.
+
+Old workarounds can hide in `AGENTS.md`, your skills’ `SKILL.md` files, saved instructions, memory and settings. They can waste tokens, interrupt work and limit what your new model can do.
+
+**AI Instruction Doctor** audits the rules your assistant can access and shows you exactly what to change. Replace “ask after every step” with “ask before publishing.” Review the diff first. Nothing changes without your approval.
 
 [**Download v0.7.0**](https://github.com/MrZ2026/ai-instruction-doctor/releases/download/v0.7.0/ai-instruction-doctor-v0.7.0.zip) · [Install](#install) · [Release notes](https://github.com/MrZ2026/ai-instruction-doctor/releases/tag/v0.7.0) · [MIT](LICENSE)
 
