@@ -45,3 +45,22 @@
 - checks 对应全部 36 项。pass 须有适用性与实际证据，fail 直接阻断。只读阶段 phase 为 report，尚未发生的 E02、E04–E08 可以用 na 并提供说明，不能用它豁免安全和质量核查。phase 为 migration 时禁止豁免，未触发回滚等情况须记录对应条件检查。任何阶段都不以状态代替用户权限、业务判断或验收。
 - counts 按每份文件最早未完成阶段分组。pending 是可续查的区间。missing_checks、failed_checks、unlinked_receipts、incomplete_roots 分别给出要求和证据缺口。计划与静态检查成功返回 0，正式审查仅 structure-complete 返回 0，blocked 或 incomplete 返回 1，输入或合同异常返回 2。单份 JSON 限 32 MiB，证据报告限 4 MiB。
 - 各落实章节的正文摘要见 sections。标题保留但缺失正文会被拒绝，正文变化使快照失效。awaiting-report 仅为内部待对账状态。duplicate_receipts 列出重复编号或重复事实。structure-complete 仅指所给清单与操作者证明在结构上闭合。人或代理仍要复验事实、语义、当前环境、未纳入范围、凭据保护和真实行为。任何缺口都必须单独列出，机器无法判断凭据是否真实充分，不能用此结果声称已核实所有平台。
+
+## 机器输出的下一步
+
+读 status、next_action、incomplete_roots、pending、missing_checks 和失败及未绑定凭据。contract-only 只核映射，plan 仅列范围。先补未完根，再审未覆盖区间并核实失败项。清单改变后重新绑定证据。structure-complete 仅表示结构闭合，还需独立核实语义与真实行为。退出码 0 不等于验收完成。write_authorized 为 false 表示工具不授予原件写权限，实际授权只来自用户。已获报告许可不扩大到断点或原件。
+
+## 待审区间队列
+
+有已获准的本地清单时，先用 --batch-size 50 查看首批。已有同快照回执时同时提供 --ledger 和 --report。只读不落盘时可用同一进程内 inventory.audit 的结果 jobs，调用 review.plan(jobs) 得到 plan，再调用 review.worklist(jobs, plan, {}, None, 50)。存在账本时必须先通过 assess 与 bind_report，把绑定后的 result 和匹配 ledger 传给 worklist，未经绑定的计数不能用于验收。
+
+```powershell
+python -B scripts/review.py --inventory $inventory --batch-size 50
+python -B scripts/review.py --inventory $inventory --ledger $ledger --report $report --batch-size 50
+```
+
+- --batch-size 取 1 到 500，按文件区间计量。紧凑输出不展开整份文件表和 pending。按 queue.items 中 members 的 root、row 回查同一清单，均从 1 开始。first 到 last 是待审边界，可能包含多条规则，按真实语义再拆。优先已加载和高影响项。每个独立根仍须核对缺口，即使另一个根有同文。
+- 只浏览未变队列时，下一页沿用相同输入，附加 --offset 和 --revision，值分别取 next_offset 和 revision。next_offset 为空只表示已列到末页。账本、清单或证据改变后从首批重排，不能按旧偏移跳过新余项。授权写入条件没有改变。
+- 不含缺口的文档只有在完整 SHA-256、类别、行数、待审边界、阶段和阅读动作一致时才共同阅读。先看一份，再逐副本核实触发、受众、权限、版本、依赖与例外。不得自动复制回执。元数据、空文件、异常、待裁决、核验与补证按各自对象处理。reading_groups 统计工作组，pending_ranges 统计实际待审区间。两者之差不是节省的 Token 或已经验证的数量。
+- queue.roots 分列文档行、人工项、空文档和每个文件最早未完成阶段。lines 按区间互斥计数，缺的阶段为零。标题和空行同属相关条款。零行文档与元数据单独按一项登记。缺失、未绑定或重复证据会退回对应待办。原 counts 为操作者申报，队列按证据结构再核，结果冲突按较弱证据处理。confirm 与 unavailable 各自保留，先完成可独立推进的部分。
+- pending_ranges 为零仍须核对 missing_checks、failed_checks、incomplete_roots、重复与失联凭据、原始报告和实际运行。结构一致不证明模型已理解或执行，也不扩大权限。

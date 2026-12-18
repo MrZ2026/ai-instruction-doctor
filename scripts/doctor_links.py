@@ -19,9 +19,10 @@ _RESOURCE = re.compile(r"^(?:\.\.?/)*(?:references|scripts|assets|agents)/", re.
 _URI = re.compile(r"^[a-zA-Z][a-zA-Z0-9+.-]*:")
 
 
-def local_paths(text: str) -> list[str]:
+def local_paths(text: str, *, inline=None) -> list[str]:
     """Keep absolute local paths so validation can reject them without I/O."""
     seen = {}
+    explicit = set()
     fence = ""
     for line in text.splitlines():
         marker = _FENCE.match(line)
@@ -35,11 +36,17 @@ def local_paths(text: str) -> list[str]:
         links = [m[1] or m[2] for m in _LINK.finditer(line)]
         if match := _REFERENCE.match(line):
             links.append(match[1] or match[2])
+        if inline is not None:
+            for link in links:
+                key = link.split("#", 1)[0].split("?", 1)[0].strip()
+                explicit.add(unquote(key).replace(chr(92), "/"))
         for match in _CODE.finditer(line):
             literal = match[1].strip().replace("\\", "/")
             if (_RESOURCE.match(literal) or literal.startswith(("./", "../"))) and not any(
                 c in literal for c in "*{}<>|"
             ) and "." in literal.rsplit("/", 1)[-1].split("#", 1)[0]:
+                if inline is not None and literal.startswith("references/"):
+                    inline.add(unquote(literal.split("#", 1)[0].split("?", 1)[0]))
                 links.append(literal)
         for link in links:
             raw = link.split("#", 1)[0].split("?", 1)[0].strip()
@@ -48,12 +55,14 @@ def local_paths(text: str) -> list[str]:
             if _URI.match(raw) and not PureWindowsPath(raw).drive and not raw.lower().startswith("file:"):
                 continue
             seen[unquote(raw).replace("\\", "/")] = None
+    if inline is not None:
+        inline.difference_update(explicit)
     return list(seen)
 
 
-def targets(text: str) -> list[str]:
+def targets(text: str, *, inline=None) -> list[str]:
     """Return relative targets. Callers still check containment and links."""
     return [
-        value for value in local_paths(text)
+        value for value in local_paths(text, inline=inline)
         if not PureWindowsPath(value).anchor and ":" not in value and "\x00" not in value
     ]

@@ -103,10 +103,52 @@ def relative(root, key):
     return root / key
 
 
+def reference_tree(root, path):
+    return 'references' in path.parent.relative_to(root).parts
+
+
+def inline_base(root, path, item, child):
+    # Only attempt a skill-relative fallback after a definite local miss.
+    if '..' in item.parts or not reference_tree(root, path):
+        return child
+    try:
+        checked_stat(child)
+        return child
+    except FileNotFoundError:
+        pass
+    except OSError:
+        return child
+
+    for base in path.parents:
+        if not base.is_relative_to(root):
+            break
+        try:
+            marker = checked_stat(base / 'SKILL.md')
+        except FileNotFoundError:
+            continue
+        except OSError:
+            break
+        # The closest marker owns this document. Never cross a nested skill.
+        if (not stat.S_ISREG(marker.st_mode)
+                or path.relative_to(base).parts[0] != 'references'):
+            break
+        fallback = base / item
+        if path_blocked(root, fallback):
+            break
+        try:
+            if stat.S_ISREG(checked_stat(fallback).st_mode):
+                return fallback
+        except OSError:
+            pass
+        break
+    return child
+
+
 def doc_refs(root, path, body):
     refs = set()
     blocked = 0
-    for raw in targets(body):
+    inline = set()
+    for raw in targets(body, inline=inline):
         item = Path(raw.replace('\\', '/'))
         if item.suffix.lower() not in DOCS:
             continue
@@ -117,6 +159,8 @@ def doc_refs(root, path, body):
         if path_blocked(root, child):
             blocked += 1
             continue
+        if raw in inline:
+            child = inline_base(root, path, item, child)
         refs.add(child.relative_to(root).as_posix())
         if len(refs) >= 256:
             blocked += 1
@@ -145,7 +189,9 @@ def record(root, path, info, kind, inspect, previous):
         row['issue'] = 'changed-during-read'
         return row
     row.update(sha256=hashlib.sha256(data).hexdigest(), evidence='content-hash')
-    if (previous and previous.get('sha256') == row['sha256']
+    # Bare inline references depend on directory state even for unchanged text.
+    dynamic_base = reference_tree(root, path) and b'references' in data and b'\x60' in data
+    if (previous and not dynamic_base and previous.get('sha256') == row['sha256']
             and 'refs' in previous and 'lines' in previous):
         row['refs'] = previous['refs']
         row['lines'] = previous['lines']
@@ -179,7 +225,7 @@ def listing(path):
     return items
 
 
-def scan(job, inspect, max_entries, seconds, previous=()):
+def scan(job, inspect, max_entries, seconds, previous=(), *, retry_timeout=False):
     root = Path(job['root'])
     queue = deque(job['pending'])
     deadline = time.monotonic() + seconds
@@ -188,11 +234,21 @@ def scan(job, inspect, max_entries, seconds, previous=()):
     gaps = job['gaps']
     remaining = max_entries
 
+    def read_once_more(operation, *args, **kwargs):
+        # Only retry idempotent local reads. Never retry permission failures.
+        try:
+            return operation(*args, **kwargs)
+        except TimeoutError:
+            if not retry_timeout or time.monotonic() >= deadline:
+                raise
+            return operation(*args, **kwargs)
+
     def gap(key, status):
         gaps.append(dict(path=key, status=status))
 
     def capture(p, info, kind):
-        row = record(root, p, info, kind, inspect, cached.get(p.relative_to(root).as_posix()))
+        row = read_once_more(record, root, p, info, kind, inspect,
+                             cached.get(p.relative_to(root).as_posix()))
         rows[row['path']] = row
         if 'issue' in row:
             gap(row['path'], row['issue'])
@@ -210,14 +266,14 @@ def scan(job, inspect, max_entries, seconds, previous=()):
             gap(key, 'unsafe-checkpoint-path')
             continue
         try:
-            info = checked_stat(path)
+            info = read_once_more(checked_stat, path)
             if not stat.S_ISDIR(info.st_mode):
                 gap(key, 'not-directory')
                 continue
             if stamp is not None and info.st_mtime_ns != stamp:
                 gap(key, 'directory-changed-rescan')
                 continue
-            entries = listing(path)
+            entries = read_once_more(listing, path)
             if entries is None:
                 gap(key, 'directory-budget-split-required')
                 continue
@@ -239,7 +295,7 @@ def scan(job, inspect, max_entries, seconds, previous=()):
                 rel = name if key == '.' else f'{key}/{name}'
                 try:
                     # A junction may look like a directory even with follow_symlinks=False.
-                    meta = entry.stat(follow_symlinks=False)
+                    meta = read_once_more(entry.stat, follow_symlinks=False)
                     if is_link(meta):
                         gap(rel, 'link-skipped')
                     elif stat.S_ISDIR(meta.st_mode):
@@ -251,15 +307,19 @@ def scan(job, inspect, max_entries, seconds, previous=()):
                             continue
                         # Windows DirEntry metadata can be stale and lacks file IDs.
                         # Use fresh identity for record() and its fstat comparison.
-                        current = p.lstat()
+                        current = read_once_more(p.lstat)
                         if is_link(current):
                             gap(rel, 'link-skipped')
                         elif not stat.S_ISREG(current.st_mode):
                             gap(rel, 'not-regular')
                         else:
                             capture(p, current, kind)
+                except TimeoutError:
+                    gap(rel, 'read-timeout')
                 except (OSError, ValueError, OverflowError):
                     gap(rel, 'inaccessible')
+        except TimeoutError:
+            gap(key, 'read-timeout')
         except LinkSkipped:
             gap(key, 'link-skipped')
         except (OSError, ValueError):
@@ -285,12 +345,14 @@ def scan(job, inspect, max_entries, seconds, previous=()):
                 if path.suffix.lower() not in DOCS or path_blocked(root, path):
                     gap(key, 'unsafe-reference')
                     continue
-                info = checked_stat(path)
+                info = read_once_more(checked_stat, path)
                 if not stat.S_ISREG(info.st_mode):
                     gap(key, 'not-regular')
                     continue
                 capture(path, info, 'reference')
                 missing.update(ref for ref in rows[key].get('refs', []) if ref not in rows)
+            except TimeoutError:
+                gap(key, 'read-timeout')
             except (OSError, ValueError, OverflowError):
                 gap(key, 'missing-or-unsafe-reference')
     job['pending'] = list(queue)

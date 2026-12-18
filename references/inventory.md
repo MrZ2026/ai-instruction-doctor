@@ -5,7 +5,7 @@
 ## 默认盘点
 
 ```powershell
-python -B scripts/inventory.py --root . --format json
+python -B scripts/inventory.py --root . --drain --format json
 python -B scripts/validate_skill.py --root .
 ```
 
@@ -22,9 +22,9 @@ python -B scripts/validate_skill.py --root .
 保持项目和输出相互隔离。指定已存在的、只有本人可访问的私有输出目录。下列变量分别指向获批根目录和该输出目录。不要把状态交给他人或纳入 Git。
 
 ```powershell
-python -B scripts/inventory.py --root $project --inspect --state "$private/first.json" --max-entries 3000 --seconds 20 --format json
-python -B scripts/inventory.py --root $project --inspect --resume "$private/first.json" --max-entries 3000 --seconds 20 --format json
-python -B scripts/inventory.py --root $project --inspect --compare "$private/first.json" --state "$private/next.json" --format json
+python -B scripts/inventory.py --root $project --inspect --state "$private/first.json" --max-entries 3000 --seconds 20 --drain --format json
+python -B scripts/inventory.py --root $project --inspect --resume "$private/first.json" --max-entries 3000 --seconds 20 --drain --format json
+python -B scripts/inventory.py --root $project --inspect --compare "$private/first.json" --state "$private/next.json" --drain --format json
 ```
 
 1. 首次用 state 创建新文件，不覆盖已有文件。只在结果为 paused 时使用 resume，重复直到所有根均无待处理游标。每次调用可重新设预算；保持相同根、顺序、inspect 和比较基线。继续增量批次时同时传原 compare 与新一轮的 resume，不能用新一轮的 state 覆盖基线。
@@ -47,3 +47,28 @@ python -B scripts/inventory.py --root $project --inspect --compare "$private/fir
 |读取或执行与禁用证据冲突|unknown，回查原始时序|
 
 观察结果只合入本次输出，不进入下一次快照。非当前线程的旧证据不得继承。JSON 的 summary 按根汇总加载、类别、指纹数、引用边与缺口；对外报告按 report-template 补足优先级、真实业务含义、风险和未核范围。
+
+## 自动续查与结束条件
+
+全量体检默认调用以下命令。仅获元数据许可时去掉 --inspect。
+
+```powershell
+python -B scripts/inventory.py --root $project --inspect --drain --format json
+```
+
+- --seconds 和 --max-entries 限制每根每轮。--drain 按根轮转，--total-seconds 是本次调用的软上限，默认 120 秒，最多 3600 秒。根据用户剩余期限和宿主工具上限缩短预算。预算内遇到单次本地读取 TimeoutError 最多额外尝试一次，持续超时列为 read-timeout 缺口并按路径补查。拒绝访问不重试。单次 I/O 不可抢占，用户叫停时中断进程，不自动重启。
+- rounds 为本次处理轮数。stop_reason 为 single-slice 或 call-budget 且仍有余量时继续。无保存授权时优先在同一进程复用 doctor_scan.scan 的 job。进程已退出时按未完根分段重查，不能声称从精确游标恢复。已获断点许可时用 --state 或 --resume 配合 --drain，保持原范围和基线。逐轮写入，带外部证据时只在验证成功后写入。旧版本未完断点涉及引用规则变化时用独立新清单重查，勿覆盖旧文件。
+- 进度看访问量、队列与偏移、引用记录及缺口。连续两轮完全不动才标 stalled，改为拆根或调整单轮预算。split-root 需保留根级文件、跨目录引用与排除规则。resolve-gaps 逐项找原因。review-content 进入内容审查。各根独立，调用结束仍按授权继续待办。
+- Markdown 链接和显式相对路径遵循文件目录。仅对 references 目录中行内裸 references/ 路径，在原目标不存在、同根上级有真实 SKILL.md 和安全普通目标文件时允许按技能根解析。歧义、越界或链接不自动改写。该目录重新解析引用，避免文件树变化造成缓存误判。
+
+## 多窗口与慢轮提示
+
+```powershell
+python -B scripts/inventory.py --root $project --inspect --drain --seconds 10 --total-seconds 45 --max-calls 3 --progress --format json
+```
+
+按已获授权调整根和正文权限。示例软预算合计最多 135 秒，单次系统操作可能超出。--max-calls 仅配合 --drain，取 1 到 64，默认 1。每窗最多 --total-seconds，跨窗保持轮转位置、连续停滞计数和内存队列。不要超过用户总期限或工具可用时长。最后一窗仍有 pending 时继续按根核查，明确撤权时立即停止对应动作。已获断点许可时仍可用 --state 和 --resume，进程结束不能只靠进度消息重建队列。
+
+--progress 向标准错误发送匿名 JSON 行。start、slow-slice、end 指示根编号、窗口、轮次、起始阶段、耗时、访问和待续数。超过 10 秒或本轮软限中较短者会尝试提示。阶段为 directory 或 references，只反映轮次起点，不推断具体瓶颈。标准输出 JSON 仍含盘点路径，按私有材料处理，不把两个流合并。last_call、longest_slice_s 和 slowest_stage 用于复核最慢轮及所处阶段。
+
+嵌套 references 子目录也按最近的 SKILL.md 确认所属技能。仅在原目标确实缺失时尝试行内裸 references/ 路径，真实近端目标、显式相对链接、访问失败、排除目录、链接和跨根路径不作猜测性替换。

@@ -9,6 +9,7 @@ from pathlib import Path
 
 from doctor_scan import classify, fresh, scan
 from doctor_evidence import attach
+from doctor_progress import MAX_CALLS, advance
 from doctor_state import changes, digest, exclusive, read_state, state_path, write_state
 
 
@@ -52,15 +53,15 @@ def audit(args):
                 raise ValueError('resume requires the original comparison and a paused state')
         else:
             jobs = [fresh(root) for root in roots]
-        for i, job in enumerate(jobs):
-            if job['pending']:
-                previous = old['jobs'][i]['files'] if old else []
-                scan(job, args.inspect, args.max_entries, args.seconds, previous)
+        def checkpoint():
             if state and not args.evidence:
                 write_state(state, jobs, args.inspect, baseline)
+
+        progress = advance(jobs, args, old, checkpoint)
         results = []
         for i, job in enumerate(jobs):
             public = {k: v for k, v in job.items() if k != 'pending'}
+            public.update(progress[i])
             public['files'] = [row.copy() for row in job['files']]
             public['reported_utc'] = datetime.now(timezone.utc).isoformat()
             public['inventory_version'] = '0.4.0'
@@ -82,8 +83,14 @@ def main():
     parser.add_argument('--include-user-configs', action='store_true')
     parser.add_argument('--format', choices=('json', 'text'), default='text')
     parser.add_argument('--inspect', action='store_true', help='Hash rule documents and inspect local links.')
-    parser.add_argument('--max-entries', type=int, default=100000, help='Processing budget per root per run.')
+    parser.add_argument('--max-entries', type=int, default=100000, help='Processing budget per root per slice.')
     parser.add_argument('--seconds', type=float, default=30, help='Soft time budget per root.')
+    parser.add_argument('--drain', action='store_true', help='Continue slices in memory until idle or bounded.')
+    parser.add_argument('--total-seconds', type=float, help='Soft call limit for --drain (default 120).')
+    parser.add_argument('--max-calls', type=int,
+                        help=f'In-memory --drain windows, 1 to {MAX_CALLS} (default 1).')
+    parser.add_argument('--progress', action='store_true',
+                        help='Emit path-free slice events and slow warnings on stderr.')
     group = parser.add_mutually_exclusive_group()
     group.add_argument('--state', help='Create a new private .json checkpoint outside the roots.')
     group.add_argument('--resume', help='Continue a trusted local checkpoint in place.')
@@ -91,6 +98,12 @@ def main():
     parser.add_argument('--evidence', help='Join verified local observations from a private JSONL file.')
     parser.add_argument('--session', help='Expected non-secret run label for --evidence.')
     args = parser.parse_args()
+    if args.max_calls is not None and (not args.drain or not 1 <= args.max_calls <= MAX_CALLS):
+        parser.error(f'--max-calls requires --drain and 1 to {MAX_CALLS} windows')
+    if args.total_seconds is not None and (not args.drain or not 0 < args.total_seconds <= 3600):
+        parser.error('total budget requires --drain and 0 < seconds <= 3600')
+    if args.total_seconds is None:
+        args.total_seconds = 120
     if bool(args.evidence) != bool(args.session) or (args.evidence and not args.inspect):
         parser.error('evidence requires --session and --inspect')
     if not 1 <= args.max_entries <= 1000000 or not 0 < args.seconds <= 3600:
@@ -106,7 +119,7 @@ def main():
     else:
         for job in results:
             print(f"{job['status']} {job['root']} | visited={job['visited']} "
-                  f"excluded={job['excluded']} pending={job['pending_count']}")
+                  f"excluded={job['excluded']} pending={job['pending_count']} rounds={job['rounds']} next={job['next_action']} reason={job['stop_reason']}")
             for row in job['files']:
                 print(f"  [{row['kind']} {row['loading']}] {row['path']} ({row['size_bytes']} bytes; {row['modified_utc']})")
             for row in job['gaps']:

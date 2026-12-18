@@ -12,11 +12,12 @@ import stat
 
 from doctor_scan import checked_stat, PRIVATE
 from doctor_state import digest
+from doctor_queue import STAGES, worklist
 
 ROOT = Path(__file__).resolve().parents[1]
 ORIGINAL = 'd746f6b518ac4c8464296d222f24dd2780ad2cb6568c395ea790ff816c1026c5'
 MAPPING = 'e37fa742af42f92146156bbcff91fffc67476489f91661aa7821a2136dbc8cb2'
-STAGES = ('discovered', 'read', 'understood', 'diagnosed', 'verified')
+
 DECISIONS = {'keep', 'simplify', 'rewrite', 'delete-candidate', 'confirm', 'unavailable'}
 MAX_INPUT = 32 * 1024 * 1024
 
@@ -170,7 +171,10 @@ def coverage(file, parts):
 
 
 def assess(jobs, ledger):
-    expected = plan(jobs)
+    return _assess(plan(jobs), ledger)
+
+
+def _assess(expected, ledger):
     require(set(ledger) == {'snapshot', 'version', 'phase', 'checks', 'files'})
     require(type(ledger['version']) is int and ledger['version'] == 1)
     require(ledger['phase'] in ('report', 'migration'))
@@ -250,25 +254,61 @@ def bind_report(result, ledger, report):
     return result
 
 
+def next_action(result):
+    status = result['status']
+    if status == 'contract-only':
+        return 'inventory'
+    if result.get('incomplete_roots'):
+        return 'resolve-roots'
+    if status == 'blocked':
+        return 'resolve-failures'
+    queue = result.get('queue', {})
+    if queue.get('pending_ranges'):
+        if set(queue['actions']) <= {'confirm', 'unavailable'} and not result.get('missing_checks'):
+            return 'check-decision-and-access'
+        return 'review-content'
+    if status == 'plan' or result.get('pending') or result.get('missing_checks'):
+        return 'review-content'
+    if status == 'structure-complete':
+        return 'verify-independently'
+    return 'check-report-and-scope'
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     parser.add_argument('--inventory', type=Path)
     parser.add_argument('--ledger', type=Path)
     parser.add_argument('--report', type=Path)
+    parser.add_argument('--batch-size', type=int, help='Compact review page, 1 to 500 pending intervals')
+    parser.add_argument('--offset', type=int, default=0)
+    parser.add_argument('--revision', help='Page fingerprint required for nonzero offsets')
     args = parser.parse_args()
     try:
         require(not args.report or args.ledger)
+        require(args.batch_size is None or args.inventory)
+        require(args.batch_size is not None or not (args.offset or args.revision))
+        ledger = None
+        if args.inventory:
+            jobs = load(args.inventory)
+            expected = plan(jobs)
         if args.ledger:
             require(args.inventory)
             ledger = load(args.ledger)
-            result = bind_report(assess(load(args.inventory), ledger), ledger, args.report)
+            result = bind_report(_assess(expected, ledger), ledger, args.report)
         elif args.inventory:
-            result = dict(status='plan', **plan(load(args.inventory)))
+            result = dict(status='plan', **expected)
         else:
             result = dict(status='contract-only', checks=contract())
+        if args.batch_size is not None:
+            result['queue'] = worklist(jobs, expected, result, ledger, args.batch_size,
+                                       args.offset, args.revision)
+            for name in ('files', 'sections', 'pending', 'checks'):
+                result.pop(name, None)
     except (ValueError, OSError, KeyError, TypeError, AttributeError, RecursionError, OverflowError):
         print(json.dumps({'status': 'invalid', 'reason': 'check contract, scope, snapshot and receipts'}))
         return 2
+    result.update(next_action=next_action(result), write_authorized=False,
+                  semantic_review='independent-verification-required')
     print(json.dumps(result, sort_keys=True))
     return 0 if result['status'] in {'plan', 'contract-only', 'structure-complete'} else 1
 
