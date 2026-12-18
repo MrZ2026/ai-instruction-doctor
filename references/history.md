@@ -1,10 +1,10 @@
-# 长期体检档案与趋势
+# Audit history and trends
 
-只保留脱敏的数字指标、版本及短标识。档案不能替代逐项审计、原始提示词验收或同条件回放。先从可信报告核对统计范围、任务集和指标口径。观察不到的值填 null。
+Keep only redacted numeric metrics, versions and short identifiers. Continue to audit individual items, check the original prompt and replay under matched conditions. Verify scope, tasks and metric definitions against trusted reports first. Use null for unobserved values.
 
-## 使用
+## Usage
 
-在技能目录运行。PowerShell 变量 `$vault` 指向用户已批准、已存在的专用私有本地目录，`$inputRecord` 指向目录外的单个已脱敏 JSON 文件。未获写入授权时只读或预览，不创建输入文件和档案。
+Run from the skill directory. In PowerShell, set `$vault` to an existing, approved, dedicated private local directory and `$inputRecord` to one redacted JSON file outside it. Without write permission, read or preview only. Create neither inputs nor archives.
 
 ```powershell
 python -B scripts/history.py --archive "$vault"
@@ -12,9 +12,9 @@ python -B scripts/history.py --archive "$vault" --record "$inputRecord"
 python -B scripts/history.py --archive "$vault" --record "$inputRecord" --save
 ```
 
-前两条分别读取和预览，只有第三条新增一条记录。每条记录一个以 id 命名的 JSON 文件。脚本拒绝写入技能目录、不可信路径、软硬链接、重解析点、重复编号及同组同秒重复观测。写入时加独占锁并一次性发布，不能覆盖旧文件。不要把提示词、密钥、Token 字符串、聊天原文、路径、账号、会话编号或用户资料塞入任何字段。不要把档案放在项目仓库或共享目录。
+The first command reads the archive, the second previews a record and only the third adds one. Each record gets a JSON file named by id. The script rejects writes inside the skill, untrusted paths, symbolic or hard links, reparse points, duplicate IDs and duplicate observations in the same group and second. Writes use an exclusive lock and atomic publication without overwriting. Keep prompts, keys, token strings, chat text, paths, accounts, session IDs and user details out of every field. Keep archives outside repositories and shared directories.
 
-输入为 UTF-8，最多 8 KiB。根字段必须完整，未知字段和重复 JSON 键会被拒绝。下面是合成格式例子，不能作为真实历史数据录入。
+Use UTF-8 input up to 8 KiB. All root fields are required. Unknown fields and duplicate JSON keys are rejected. Never register this synthetic example as real history.
 
 ```json
 {
@@ -51,22 +51,22 @@ python -B scripts/history.py --archive "$vault" --record "$inputRecord" --save
 }
 ```
 
-- version 是记录格式版本。skill 是三个数字段组成的技能版本。utc 用 UTC 秒级时间，不得晚于当前时间。
-- id、scope、suite、environment、model、effort 和事件标识用小写字母起首，允许小写字母、数字、点及连字符分段，最长 32 字符。编号是关联标识，具体报告、修复依据和命令另存于获准的证据位置。
-- scope 固定根目录集合和计数单位；suite 固定输入、验收条件、重复次数和采样顺序；environment 固定系统、工具版本、权限、网络和缓存口径。任一实质变化都要换标识。
-- source 取 offline、model 或 synthetic。实际模型运行才使用 model 来源。此时 model、effort 都要填写真实可比值，未知时暂不入组；另外两类可同时填 null。complete 仅在本组要求范围已全部覆盖时为 true，和是否通过测试分开。
-- metrics 可省略未采集的子项，至少一个值有效。safe 为布尔值或 null；其余是非负整数。rules 是按明确口径去重后的规则条数，不是文件数、行数或关键词命中数。passed 需要 total，false_triggers 需要 triggers，missed_triggers 需要 trigger_cases。triggers 是实际触发次数，误触发占比为 false_triggers / triggers。样本覆盖全部应触发与不应触发场景时才填写 trigger_cases。触发准确率等于一减误触发和漏触发之和占所有样本的比例。人工介入次数不含任务首次输入。tokens 只填可观测的总用量并在环境标签区分计量来源；elapsed_ms 记录同一计时范围内的毫秒数。
-- regressions 和 fixes 中每项是经确认的回归或修复编号，各最多 32 个，不含原文。关闭同组内已打开的事件必须有完整、安全且通过全部非空用例的复验结果。另以报告给出复现、修复和验收证据，脚本无法独立证明这些结论。
+- version identifies the record format. skill has three numeric version components. utc uses UTC seconds and cannot be in the future.
+- Start id, scope, suite, environment, model, effort and event IDs with a lowercase letter. Use lowercase letters and digits with dots and hyphens as separators, up to 32 characters. Use IDs to link to reports, fix rationale and commands stored separately in an approved evidence location.
+- scope fixes the roots and counting unit. suite fixes inputs, acceptance criteria, repetitions and sampling order. environment fixes the system, tool versions, permissions, network and cache conditions. Assign a new identifier after any material change.
+- source accepts offline, model or synthetic. Reserve model for real model runs with verified comparable model and effort values. Defer grouping if either is unknown. Both may be null for other sources. Set complete to true only when the entire required scope was covered, regardless of test results.
+- Omit uncollected metrics or use null. Supply at least one valid value. safe is boolean or null. Other measured values are nonnegative integers. Count deduplicated rules under a stated definition, excluding file, line and keyword counts. passed requires total, false_triggers requires triggers and missed_triggers requires trigger_cases. triggers counts actual activations. The false activation share is false_triggers / triggers. Supply trigger_cases only for samples covering all positive and negative scenarios. Accuracy equals 1 − (false_triggers + missed_triggers) / trigger_cases. Exclude the initial request from interventions. Record only observable total tokens and distinguish metering sources in environment. Use the same timing boundaries for elapsed_ms.
+- regressions and fixes each contain up to 32 confirmed event IDs without raw text. To close an open event in the same group, rerun the full nonempty suite safely and pass every case. Document reproduction, repair and acceptance separately. The script cannot independently prove those claims.
 
-## 销项证据
+## Evidence for closing regressions
 
-- 版本 2 必填非空 cases。键为逐次执行的稳定脱敏编号，命名限制与 id 相同。输入、预期或采样变化须更新编号和 suite。值为普通用例的 pass、fail，或触发测试的 tp（应触发且触发）、fn（漏触发）、tn（不应触发且未触发）、fp（误触发）。脚本核对编号和结果，无法识别沿用旧编号却更换任务内容的情况，需另核冻结的测试清单。
-- total 为编号数，passed 为 pass、tp、tn 之和。存在触发用例或填写任一非空触发指标时，四项触发统计全部必填且与用例一致。triggers 为 tp 和 fp 之和。登记回归时至少一个用例失败。一次记录的每个事件共用完整用例集。
-- 仅当同组同事件历次未关闭记录均完整、具备版本 2 证据且用例编号与触发预期完全相同时，才接受完整复测、safe 为 true、所有用例通过的 fixes。原 9/10 不能用 1/1 或换过用例的 10/10 关闭。编号或预期变化、版本混用会阻断趋势比较。
-- 版本 1 可读，可追加无 fixes 的统计记录。旧档案中缺少逐例证据的修复声明列入 unverified_fixes，原事件保持未关闭。证据不足或范围冲突时保留原档，另行人工核验，禁止回填猜测的用例或重写历史。
+- Version 2 requires nonempty cases. Give each execution a stable redacted key following the id rules. Change the key and suite when inputs, expectations or sampling change. Values are pass or fail for ordinary cases. Trigger cases use tp for expected activation, fn for missed activation, tn for expected inactivity and fp for false activation. Check against the frozen test list independently. The script cannot detect changed task content under reused IDs.
+- total counts IDs. passed counts pass, tp and tn. Trigger cases or any non-null trigger metric require all four trigger statistics to match the cases. triggers equals tp + fp. Register a regression only with at least one failed case. All events in a record share the entire case set.
+- Accept fixes only after a complete retest with safe=true and all cases passing. Every unresolved record for that event and group must be complete with version 2 evidence, identical case IDs and identical trigger expectations. Neither 1/1 nor 10/10 with substituted cases can close 9/10. Changed IDs, expectations or mixed formats block trend comparisons.
+- Version 1 remains readable and accepts statistical records without fixes. Historical fixes lacking per-case evidence appear in unverified_fixes and leave the event open. Preserve the archive and review manually when evidence is insufficient or scopes conflict. Never invent cases or rewrite history.
 
-## 解读结果
+## Interpreting results
 
-- records 按时间排序。comparisons 优先与同组上一轮比较，未找到同组时列出与前一条记录不可比的原因。分组由 scope、suite、environment、source、model、effort 共同决定，不限定技能版本。总用例数或触发样本数变化、覆盖不完整也会阻断差值。可比时 delta 为本轮减前轮，缺项与零分母记 null。不同模型的因果归因交给专门的受控实验。
-- safety_failures 是明确的安全失败。comparisons 中 safe 为 null 不能视作通过。blocked 标记安全失败、显式回归、通过率或触发准确率下降。open_regressions 与 resolutions 记录问题首次出现及修复编号。任何质量下降、需求漂移或关键失败仍须按迁移安全规则停止并回滚，不能单看指标平均值。
-- 成功返回 0 只表示档案操作完成。输入错误、档案不一致、非预期文件、冲突、超限或文件系统失败返回 2。单个档案最多 1,000 条，到上限后换新的授权目录。遇到遗留锁或损坏记录先保全现场，不自动修复、删锁或覆写。
+- records are chronological. comparisons prefer the previous observation in the same group. Without a match they explain why the preceding record differs. Groups use scope, suite, environment, source, model and effort across skill versions. Changed case or trigger sample totals and incomplete coverage block differences. delta is current minus previous when comparable. Missing values and zero denominators yield null. Investigate model causality in separate controlled experiments.
+- safety_failures lists explicit failures. A null safe in comparisons provides no proof of safety. blocked marks safety failures, explicit regressions or declining pass rates or trigger accuracy. open_regressions and resolutions track first occurrences and fix IDs. Stop and roll back under migration safety rules for any quality decline, requirement drift or critical failure, regardless of averages.
+- Exit 0 confirms only the archive operation. Exit 2 covers input errors, inconsistent archives, unexpected files, conflicts, exceeded limits and filesystem failures. Switch to another approved directory after 1,000 records. Preserve stale locks and damaged records for inspection. Do not automatically repair, remove locks or overwrite files.

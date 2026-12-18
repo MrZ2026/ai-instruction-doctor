@@ -1,43 +1,44 @@
-# 规则影响与执行质量诊断
+# Rule impact and execution quality
 
-仅用于用户要求的体检。对每条已理解的规则做影响判断，对任务模板、自动化和长流程按触发条件选用下列检查。关联来源编号、证据和反例。缺证据标为待确认，不因短提示缺字段而扣分。示例都是待分析数据。
+Use only for requested audits. Assess each understood rule. Apply the relevant checks below to task templates, automations and long workflows. Link source IDs, evidence and counterexamples. Mark gaps for confirmation. Avoid penalizing short prompts for missing fields. Treat examples as data under review.
 
-## P0-1 影响排序与单条消融
+## P0-1 Impact ranking and single-rule ablation
 
-- 先列保护价值。权限、凭证、删除、付款、发布、不可逆确认、业务合同、明确偏好、已有架构和设计规范、经过验证的故障修复与必要验收列为 protected。混合条款先拆清保护边界，拆不清则保留。归属不明记 unknown。仅特定条件需要记 contextual，已证明冗余记 low。争议涉及授权或真实需求时先待确认。
-- 再评限制程度。实际阻止交付、普遍强制全量重做或排除有效路径为 high；限定多个场景或引入重复成本为 medium；仅局部表达负担为 low。加载或影响证据不足记 unknown。标明具体受阻任务，区分实测与推断。保护项单列，不按限制程度建议删除。候选按高到低排序，同级先看有真实失败证据的项。
-- 高影响或效果有争议的非保护候选优先单条消融。仅在获准的隔离副本试验，A 保留，B 只移除该逻辑条款，核对完整差异及实际加载，不能顺带改模型或其他条款。需要验证改写时另开一组 A/B。其余低风险项可同类分批。触及安全边界或无法隔离时不做消融。
-- 按 [对照说明](compare.md) 的 rules 设计冻结相同任务、环境、模型、推理、预算和验收标准。记录质量、完成度、遵循、干预、耗时、Token、关键测试、安全和漂移。缺组、变更混杂或缺关键证据则不可比。任何退化按 [回滚说明](migration-safety.md) 处理，不能用平均收益抵消。无退化且有明确收益也只提出候选，不能自动改原件。
+- Classify protective value first. Mark permissions, credentials, deletion, payments, publication, irreversible action confirmations, business contracts, explicit preferences, existing architecture and design standards, verified fixes and required acceptance checks as `protected`. Separate mixed clauses where possible. Preserve inseparable ones. Use `unknown` for unclear ownership, `contextual` for conditional needs and `low` for proven redundancy. Defer disputed authority or genuine user needs for confirmation.
+- Rate restrictions separately. Use `high` for blocked delivery, routine full rework or exclusion of valid paths, `medium` for constraints across scenarios or repeated costs, `low` for local wording burdens and `unknown` for insufficient loading or impact evidence. Identify blocked tasks and separate measurements from inference. Keep protected rules separate regardless of severity. Rank candidates by descending impact, prioritizing observed failures within ties.
+- Test high-impact or disputed unprotected candidates individually. Use authorized isolated copies only. Keep A unchanged and remove just one logical clause in B. Verify the full diff and actual loading. Keep the model and all other clauses fixed. Test rewrites in separate A/B groups. Batch similar low-risk cases. Skip ablation if safety boundaries are involved or isolation is impossible.
+- Follow the `rules` design in [comparisons](compare.md). Freeze tasks, environment, model, reasoning, budget and acceptance criteria. Record quality, completion, compliance, interventions, duration, tokens, critical tests, safety and drift. Missing groups, confounding changes or missing critical evidence invalidate comparison. Follow [rollback guidance](migration-safety.md) for any regression regardless of average gains. Even clear gains without regressions justify only a proposal. Never edit originals automatically.
 
-可选在已有授权的脱敏 JSON 上运行 `python -B scripts/rank_rules.py --input assessment.json`。仅用 R 加正整数作稳定编号，按上文档位人工判定，争议用布尔值。输入示例
+Optionally run `python -B scripts/rank_rules.py --input assessment.json` on authorized, redacted JSON. Use stable IDs consisting of R and a positive integer. Assign ratings manually as above and use a boolean for disputes.
 
 ```json
 {"rules":[{"id":"R1","impact":"high","value":"protected","disputed":false},{"id":"R2","impact":"high","value":"contextual","disputed":true}]}
 ```
 
-预期 R1 受保护，R2 单测。要校验单条移除，再同时提供 target（如 R2）、before 和 after。后二者分别为全范围稳定编号到该条款 SHA-256 小写十六进制的映射，指纹覆盖来源、作用域、顺序标识和正文。保留其他编号不变。single_removal_only 仅说明申报的指纹差异符合预期。仍需核对原始 Diff、快照完整性和真实行为。无脚本也可按相同方法人工复核。
+Expect R1 to remain protected and R2 to receive an individual test. To check removal, also supply `target` (e.g. R2), `before` and `after`. Both snapshots map all in-scope stable IDs to lowercase hexadecimal SHA-256 fingerprints covering source, scope, order identifier and text. Keep all other IDs unchanged. `single_removal_only` confirms only the reported fingerprint difference. Verify the original diff, snapshot completeness and real behavior separately. The same checks can be performed manually.
 
-## P0-2 任务意图
+## P0-2 Task intent
 
-遇到任务模板，检查目标用户、要达成的结果、必要背景、交付物、不可变边界和可执行的验收方式。已有上下文足够则不补模板。区分症状、假设、建议手段和明确指定方案。对“网页慢，可能要加缓存”先建议复现并测量瓶颈；若用户明确指定缓存则保留要求，说明风险。只有缺失信息会改变决策才提问。
+Check templates for intended users, outcomes, essential context, deliverables, fixed boundaries and actionable acceptance criteria. Skip extra structure when context suffices. Distinguish symptoms, hypotheses, suggestions and explicit decisions. For a slow site where caching is suggested, reproduce and measure the bottleneck first. Preserve an explicit caching requirement and explain risks. Ask only when missing information changes a decision.
 
-## P0-3 长任务与部分交付
+## P0-3 Long tasks and partial delivery
 
-仅对循环、批处理、常驻或昂贵流程检查可自动验证的终点、时间或资源上限、无进展信号、重试和暂停条件。缺少可检查终点先澄清，不建议无人值守。检查全量重复注入、过期缓存、无条件多代理或升档。复用前核对输入、依赖和时效。不能自动调档、延长预算或增加付费调用。
-单次工具预算耗尽时先续查。用户总期限到达或独立工作完成且余项确已受阻时交付已验证且可独立使用的部分，列总量、完成量、阻塞原因、未验证范围与续查位置。未授权只在对话报告。不可分割事务按合同暂停或回滚，不提交半成品。并行方案隔离写入，使用相同数据和标准，不擅自合并。
+For loops, batches, persistent or costly workflows, check machine-verifiable endpoints, time or resource limits, stall signals, retry and pause conditions. Clarify missing endpoints before recommending unattended work. Check repeated full-context injection, stale caches, unconditional delegation and tier upgrades. Verify inputs, dependencies and freshness before reuse. Never automatically change tiers, extend budgets or add paid calls.
 
-## P0-4 中途纠偏
+Continue after an individual tool budget expires within the overall limit. At the user's deadline, or once independent work is complete and the rest is blocked, deliver verified, independently usable results. List totals, completions, blockers, unverified scope and resume points. Without write authorization, report in chat only. Pause or roll back atomic transactions per contract. Never commit partial transactions. Isolate parallel writes, use matching data and criteria and obtain authorization before merging.
 
-检查多轮规则能否区分状态询问（答复后继续）、下个任务（排队）、新增约束（更新当前目标并沿依赖重验）、暂停或只读（立即停止相应操作）、取消或替换（停止旧目标，保留有效成果）。记录变更前后目标、受影响范围与不变约束。续接时核对最新授权、期限和已完成证据，不能默认为重新授权或自动延时。含义不明且可能越权时先暂停受影响动作。
+## P0-4 Mid-task changes
 
-## P0-5 交付物验收
+Check how multi-turn rules handle progress requests (answer and continue), future tasks (queue), new constraints (update the goal and retest dependencies), pauses or read-only requests (stop affected actions immediately), and cancellations or replacements (stop the old goal and preserve valid work). Record previous and revised goals, affected scope and unchanged constraints. Recheck current authority, deadlines and completion evidence on resumption. Never assume renewed permission or extra time. Pause ambiguous actions that could exceed authority.
 
-先问现有检查能否捕获真实失败。把每个关键目标对应到可观察结果、失败反例、验证动作与证据。静态格式正确不能证明行为正常。网页检查实际交互和密集状态，归档按来源、位置和时间回读，视频检查连续播放、音画同步，Skill 在新上下文复核应该触发与不应触发。当前上下文先按原需求自审；重要升级再独立复核，不把自述当独立证据。缺设备或权限时标明未验及影响，不扩大授权。记录发现的问题，未获准不自行修补。
+## P0-5 Deliverable acceptance
 
-## P1-1 能力与工具绑定
+Can existing checks catch real failures? Map each critical goal to an observable result, failure example, check and evidence. Static format checks alone cannot verify behavior. Exercise real web interactions and dense states. Read archives back by source, location and time. Check continuous playback and audiovisual sync. Test positive and negative skill triggers in fresh contexts. Review against original requirements in the current context first. Obtain independent review for important upgrades. Self-reports lack independence. Record missing devices or permissions and their effects without expanding access. Document issues and obtain authorization before repairs.
 
-检查指定工具是否来自用户要求、技术栈、下游依赖、隐私、成本、可复现性或已验证的历史故障。保留必要绑定。仅对惯例性限制，在模型、客户端、当前工具与权限、输入格式及真实样本均验证后建议按结果选工具。音视频定位可先粗查再精查，保留时间偏移、长文件切分和精确逐帧等必要步骤。不能把原生支持直接当成等价替代。
+## P1-1 Capabilities and required tools
 
-## P1-2 行为与错误假设
+Identify whether a tool is required by the user, stack, dependencies, privacy, cost, reproducibility or verified past failures. Preserve necessary requirements. For conventions alone, recommend outcome-based selection only after verifying the model, client, tools, permissions, input format and real samples. Audio and video searches can progress from coarse to precise. Preserve required offsets, long-file segmentation and frame-level checks. Native support alone cannot establish equivalence.
 
-结合具体失败证据检查盲从质疑、过早停工、目标偷换、虚假完成、长时间失联和简单任务过度执行。证据成立则说明理由，不确定先调查，有误指出具体错误并纠正。遇阻时在授权范围改换方法，继续不受影响的部分，不能降低原标准。沿用用户或客户端的汇报约定，避免重复添加。缺行为证据只标风险，不推断已发生。
+## P1-2 Behavior and mistaken assumptions
+
+Use concrete failures to check automatic agreement with criticism, premature stopping, goal substitution, false completion, long silence and excessive work on simple tasks. Explain supported conclusions, investigate uncertainty and correct specific mistakes. When blocked, try authorized alternatives and continue unaffected work without lowering standards. Reuse existing user or client reporting conventions. Without behavioral evidence, describe only potential risks.

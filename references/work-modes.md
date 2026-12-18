@@ -1,53 +1,46 @@
-# 工作模式
+# Work modes
 
-## 1. model-upgrade：模型升级
+## 1. model-upgrade
 
-触发：用户准备更换模型，或有新模型正式发布。
+Use when the user plans a switch or a new model is officially released.
 
-检查： - 实际模型名称、ID、别名、提供方和 API surface； - 当前模型支持的
-reasoning/thinking 参数、工具能力和上下文行为； - 当前 Agent
-客户端是否支持该模型及其参数； - 现有规则中是否包含针对旧模型的
-workaround； - 规则是否依赖特定模型才成立。
+- Verify the actual model name, ID, aliases, provider, and API surface.
+- Check reasoning and thinking parameters, tools, and context behavior.
+- Verify client support for the model and its parameters.
+- Identify workarounds for older models and rules that depend on a specific model.
 
-注意： - 模型市场名称不等于 API model ID； - ChatGPT/Codex UI
-的模型选择不等于 API 参数； - API、CLI、IDE 和云端 Agent
-的配置不能互相套用； - 不根据传闻或发布日期推断模型可用性； -
-不得仅因模型变强就删除用户要求的质量控制和安全边界。
+Distinguish marketing names from API IDs and ChatGPT or Codex selections from API parameters. Check API, CLI, IDE, and cloud agent settings independently. Never infer availability from rumors or release dates. A stronger model alone cannot justify dropping user-required quality checks or safety boundaries.
 
-## 2. tool-upgrade：工具升级
+## 2. tool-upgrade
 
-触发：Codex、Claude Code、Gemini CLI、Cursor 或其他 Agent 客户端升级。
+Use when upgrading Codex, Claude Code, Gemini CLI, Cursor, or another agent client.
 
-检查： - 当前安装版本和升级目标版本； -
-文件加载路径、规则优先级、上下文注入方式； - Skills 触发和加载行为； -
-MCP、Hooks、权限、沙箱和配置字段； -
-旧版字段是否弃用、改名或改变默认值。
+- Compare installed and target versions.
+- Check file search paths, rule precedence, and context injection.
+- Verify skill triggers and loading.
+- Review MCP, hooks, permissions, sandbox settings, and configuration fields.
+- Identify deprecations, renames, and changed defaults.
 
-客户端版本变化必须与模型版本变化分开报告。
+Report client and model version changes separately.
 
-## 3. official-update：官方规范更新
+## 3. official-update
 
-触发：官方文档、模型迁移指南、Skills 标准、配置文档或 changelog
-有实质变化。
+Use for substantive changes in official documentation, migration guides, skill standards, configuration references, or changelogs.
 
-只把可能影响用户当前资产的更新列为行动项。拼写修正、示例更新和无关产品更新可以记录但不应制造无意义任务。
+Create action items only for updates that could affect the user's current assets. Record spelling fixes, changed examples, or unrelated products only if useful.
 
-每个发现必须记录： - 官方来源； - 页面标题与 URL； - 核查日期； -
-官方发布日期/更新时间（如有）； - 适用平台、版本和配置项； -
-对现有文件的具体影响； - 建议动作与证据强度。
+For each finding, record the official source, page title and URL, verification date, publication or update date if available, platform, version, affected settings, specific impact on existing files, recommended action, and strength of evidence.
 
-## 4. full-audit：全量体检
+## 4. full-audit
 
-触发：用户要求全面盘点规则体系。
+Use when the user requests a comprehensive inventory of the rule system.
 
-范围应由用户指定。若用户只给当前项目目录，不能声称已扫描全局用户配置、其他项目或云端记忆。
+Respect the user's scope. If given only a project directory, exclude claims about global settings, other projects, or cloud memory.
 
-检查规则、Skills、配置、记忆、MCP、Hooks、Prompt
-模板、自动化脚本和引用文档。
+Check rules, skills, configuration, memory, MCP, hooks, prompt templates, automation scripts, and referenced documents.
 
-## 5. focused-fix：专项优化
+## 5. focused-fix
 
-触发：用户指出某条规则导致过度读取、过度确认、重复工作、Skill
-误触发、冲突或任务质量下降。
+Use when the user identifies a rule causing excess reading or confirmation, repeated work, false skill triggers, conflicts, or reduced task quality.
 
-只扫描与问题有关的文件和依赖，避免借机全量重写。
+Scan only relevant files and dependencies. Avoid a broad rewrite.

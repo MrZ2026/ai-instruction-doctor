@@ -24,7 +24,7 @@ def _metadata(front: str, folder: str) -> list[str]:
     try:
         import yaml
     except ImportError:
-        return ["缺少 PyYAML，无法完成校验。请检查 requirements.txt。"]
+        return ["Validation requires PyYAML. Check requirements.txt."]
 
     class SkillLoader(yaml.SafeLoader):
         # Bound YAML nesting and avoid alias expansion. Duplicate fields must
@@ -49,25 +49,25 @@ def _metadata(front: str, folder: str) -> list[str]:
     try:
         data = yaml.load(front, Loader=SkillLoader)
     except (yaml.YAMLError, TypeError, ValueError, OverflowError, RecursionError):
-        return ["YAML 无效、字段重复、嵌套过深或含不支持的别名。"]
+        return ["Invalid YAML, duplicate fields, excessive nesting, or unsupported aliases."]
     if not isinstance(data, dict):
-        return ["YAML 须为字段映射。"]
+        return ["YAML must be a mapping."]
     issues = []
     name = data.get("name")
     if not (isinstance(name, str) and len(name) <= 64 and
             re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name)):
-        issues.append("name 须为 1–64 位小写字母或数字，可用单个连字符分段。")
+        issues.append("name must contain 1–64 lowercase letters or digits with optional single hyphens between groups.")
     description = data.get("description")
     if not isinstance(description, str) or not description.strip() or len(description) > 1024:
-        issues.append("description 须为 1–1024 个字符的非空文本。")
+        issues.append("description must be nonblank text of 1–1024 characters.")
     if "compatibility" in data:
         value = data["compatibility"]
         if not isinstance(value, str) or not value.strip() or len(value) > 500:
-            issues.append("compatibility 须为 1–500 个字符的文本。")
+            issues.append("compatibility must be nonblank text of 1–500 characters.")
     if "metadata" in data and not isinstance(data["metadata"], dict):
-        issues.append("metadata 须为字段映射。")
+        issues.append("metadata must be a mapping.")
     if name != folder:
-        issues.append("name 和目录名不一致。")
+        issues.append("name must match the directory name.")
     return issues
 
 
@@ -88,7 +88,7 @@ def _check_path(root: Path, value: str) -> str:
             any(ord(char) < 32 for char in value) or
             any(part not in ("", ".") and (part.endswith((" ", ".")) or
                 _reserved(part)) for part in parts)):
-        return "路径不安全或越界"
+        return "uses an unsafe path or escapes the root"
     candidate = root
     try:
         for part in parts:
@@ -96,11 +96,11 @@ def _check_path(root: Path, value: str) -> str:
                 continue
             candidate = candidate / part
             if _is_link(candidate.lstat()):
-                return "跳过链接或重解析点"
+                return "was skipped due to a link or reparse point"
         if not candidate.resolve(strict=True).is_relative_to(root.resolve(strict=True)):
-            return "路径越界"
+            return "escapes the root"
     except (OSError, ValueError, RuntimeError):
-        return "缺失或不可访问"
+        return "is missing or inaccessible"
     return ""
 
 
@@ -108,36 +108,36 @@ def inspect_skill(root: Path) -> tuple[list[str], list[str]]:
     root = root.absolute()
     try:
         if os.name == "nt" and any(_is_link(parent.lstat()) for parent in reversed(root.parents)):
-            return ["根目录的上级包含链接或重解析点，未检查。"], []
+            return ["Skipped inspection because a parent of the root is a link or reparse point."], []
         if _is_link(root.lstat()):
-            return ["根目录为链接或重解析点，未检查。"], []
+            return ["Skipped inspection because the root is a link or reparse point."], []
         if problem := _check_path(root, "SKILL.md"):
             return ["SKILL.md " + problem], []
         skill_file = root / "SKILL.md"
         if not skill_file.is_file():
-            return ["SKILL.md 须为普通文件。"], []
+            return ["SKILL.md must be a regular file."], []
         with skill_file.open("rb") as source:
             raw = source.read(MAX_BYTES + 1)
         if len(raw) > MAX_BYTES:
-            return ["SKILL.md 超过 2 MiB，未检查。"], []
+            return ["Skipped inspection because SKILL.md exceeds 2 MiB."], []
         text = raw.decode("utf-8-sig")
     except (OSError, UnicodeError, ValueError):
-        return ["无法读取 UTF-8 格式的 SKILL.md。"], []
+        return ["Cannot read SKILL.md as UTF-8."], []
 
     lines = text.splitlines()
-    notes = ["SKILL.md 超过建议的 500 行，请评估按需加载。"] if len(lines) > 500 else []
+    notes = ["SKILL.md exceeds the recommended 500 lines. Consider loading references on demand."] if len(lines) > 500 else []
     if not lines or lines[0].rstrip() != "---":
-        return ["SKILL.md 须以 YAML 头开始。"], notes
+        return ["SKILL.md must begin with YAML front matter."], notes
     end = next((i for i in range(1, len(lines)) if lines[i].rstrip() == "---"), None)
     if end is None:
-        return ["YAML 头缺少结束标记。"], notes
+        return ["Missing closing delimiter for YAML front matter."], notes
     errors = _metadata("\n".join(lines[1:end]), root.name)
     paths = local_paths("\n".join(lines[end + 1:]))
     if len(paths) > MAX_LINKS:
-        errors.append("本地引用超过 2048 个，未完成校验。")
+        errors.append("More than 2048 local references. Validation is incomplete.")
     for number, value in enumerate(paths[:MAX_LINKS], 1):
         if issue := _check_path(root, value):
-            errors.append(f"本地引用 #{number} {issue}。")
+            errors.append(f"Local reference #{number} {issue}.")
     return errors, notes
 
 
@@ -148,12 +148,12 @@ def validate(root: Path) -> list[str]:
 def main() -> int:
     if hasattr(sys.stdout, "reconfigure"):
         sys.stdout.reconfigure(encoding="utf-8")
-    parser = argparse.ArgumentParser(description="检查技能 YAML 和本地静态引用。")
+    parser = argparse.ArgumentParser(description="Check skill YAML and local static references.")
     parser.add_argument("--root", default=".")
     args = parser.parse_args()
     errors, notes = inspect_skill(Path(args.root))
     for note in notes:
-        print("建议", note)
+        print("Advisory", note)
     print("VALIDATION FAILED" if errors else "VALIDATION PASSED")
     for error in errors:
         print("-", error)

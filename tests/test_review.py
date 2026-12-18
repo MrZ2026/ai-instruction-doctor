@@ -155,7 +155,7 @@ class ReviewTests(unittest.TestCase):
                 return data
             if strip:
                 return b'\n'.join(l for l in data.splitlines() if l.startswith(b'#'))
-            return data.replace('## 核心原则'.encode(), '## 核心原则\nChanged rule'.encode())
+            return data.replace('## Core principles'.encode(), '## Core principles\nChanged rule'.encode())
         with patch.object(review, 'read_bytes', side_effect=altered):
             strip = False
             self.assertNotEqual(self.plan['snapshot'], review.plan(self.jobs)['snapshot'])

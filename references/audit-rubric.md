@@ -1,93 +1,67 @@
-# 规则诊断标准
+# Rule audit rubric
 
-## 状态分类
+## Status categories
 
-  状态       含义                                               处理
-  ---------- -------------------------------------------------- ------------------
-  保留       真实需求、业务约束、安全边界或仍然有效的工作规范   不改
-  精简       含义有效但重复、冗长或不必要地重复上下文           提出精简 Diff
-  改写       目标有效，但表达、适用条件或触发范围不准确         提出改写 Diff
-  删除候选   已有证据证明无效、重复或被安全替代                 只列建议，等授权
-  待确认     规则含义、业务意图、所有权或影响不明确             向用户提问
-  无法检查   无访问权限或缺少必要证据                           说明缺口
+| Status | Meaning | Action |
+| --- | --- | --- |
+| Keep | Actual need, business constraint, safety boundary or valid practice | Leave unchanged |
+| Simplify | Valid but repetitive, verbose or redundant context | Propose a shorter diff |
+| Rewrite | Valid goal with inaccurate wording, conditions or trigger scope | Propose a revised diff |
+| Removal candidate | Evidence shows the rule is ineffective, duplicated or safely replaced | Recommend only and await authorization |
+| Needs confirmation | Unclear meaning, intent, ownership or impact | Ask the user |
+| Unable to inspect | Missing access or essential evidence | Describe the gap |
 
-## 诊断维度
+## Diagnostic dimensions
 
-### A. 过时的强制步骤
+### A. Outdated mandatory steps
 
--   每次都要求读取大量文档；
--   每次修改都运行与改动无关的完整测试；
--   把特定旧模型的操作习惯强制应用到所有任务；
--   只有在确认替代路径可用且通过测试后，才能建议删除。
+Flag repeated bulk reading, unrelated full test runs after every edit and legacy model habits imposed on all tasks. Recommend removal only after verifying and testing a working alternative.
 
-### B. 过度刹车
+### B. Excessive pauses
 
--   任何低风险操作都要求确认；
--   完成一个小步骤就停下等待审核；
--   把"报告风险"误写成"禁止继续"；
--   不得削弱删除、付款、对外发布、权限变更和不可逆操作的确认要求。
+Check for confirmation on every low-risk action, review stops after tiny steps and risk reporting misinterpreted as a prohibition. Preserve confirmation for deletion, payment, external publication, permission changes and irreversible operations.
 
-### C. 操作菜谱过长
+### C. Overly detailed procedures
 
--   对模型已能自行判断的普通步骤进行过度规定；
--   保留业务流程、安全步骤、专业校验、合规要求和必要的可复现步骤；
--   优先把"每一步怎么做"改成"目标、约束、完成标准"，但不删必要步骤。
+Identify ordinary steps the model can decide independently. Prefer goals, constraints and completion criteria. Preserve business workflows, safety steps, specialist checks, compliance and reproducibility requirements.
 
-### D. Skill 触发模糊
+### D. Ambiguous skill activation
 
--   用"处理数据库工作"等宽泛描述；
--   将 Skill 主文件写成庞大教程；
--   未区分触发条件、输入、输出和非目标；
--   应使用简短、可判定的触发描述，细节放入 references。
+Flag broad descriptions such as "handle database work", oversized tutorials in the main file and unclear triggers, inputs, outputs or exclusions. Use short, testable triggers and move details to references.
 
-### E. 能力重复
+### E. Duplicate capabilities
 
--   规则要求模型手动绕过客户端已有的原生功能；
--   API 能力被错误地当作 CLI/IDE 已具备的能力；
--   模型支持不等于运行环境支持；
--   删除建议必须附实际环境证据和任务验证。
+Check for manual workarounds that bypass native client features. Verify API features separately in the CLI or IDE and distinguish model capabilities from runtime support. Removal proposals require evidence from the actual environment and task tests.
 
-### F. 冲突与重复
+### F. Conflicts and duplication
 
--   不同文件对同一行为要求相反；
--   同一规则在多个层级重复且维护责任不明；
--   项目规则覆盖用户级规则的机制未确认；
--   当前用户指令、系统约束、安全权限和 Skill 通用流程之间优先级混淆。
+Check for contradictory files, repeated rules with unclear ownership, unverified project overrides of user rules and confusion over the precedence of current user instructions, system constraints, safety permissions and general skill workflows.
 
-### G. 过期配置
+### G. Stale configuration
 
--   模型 ID、参数、服务档位、工具名称已弃用；
--   配置属于不同 API、CLI、IDE 或 Agent SDK，却被混用；
--   默认值变化未核实；
--   未经用户授权不得更改费用档位、模型供应商、计费方式或权限。
+Check deprecated model IDs, parameters, service tiers or tool names, settings mixed across APIs, CLIs, IDEs or Agent SDKs and unverified default changes. Obtain user authorization before changing pricing tiers, providers, billing or permissions.
 
-### H. 情绪化和绝对化表达
+### H. Emotional or absolute language
 
--   不必要的大写、重复警告、威胁式措辞；
--   保留真正的安全禁令和硬性约束；
--   把"绝对不要"改为可执行、可验证的边界，而不是机械删除。
+Flag unnecessary capitalization, repeated warnings and threats. Preserve genuine safety prohibitions and hard constraints. Convert absolute wording into actionable, verifiable boundaries without discarding the intent.
 
-### I. 必须保留的规则
+### I. Rules to preserve
 
--   用户明确表达的语言、语气、篇幅和工作偏好；
--   安全与权限要求；
--   项目架构、业务背景、命名、输出格式和下游契约；
--   已验证的历史故障解决方案；
--   质量门禁、回归测试和防止数据损失的要求。
+Keep explicit language, tone, length and work preferences, safety and permission requirements, architecture, business context, naming, output formats, downstream contracts, verified fixes, quality gates, regression tests and data loss safeguards.
 
-## 证据强度
+## Evidence strength
 
--   `强`：官方文档明确说明，且当前版本/运行环境已验证；
--   `中`：官方说明适用，但当前环境尚未实测；
--   `弱`：社区经验、推断或不完整日志；
--   `无`：没有可引用证据。
+- Strong — Explicit official guidance verified in the current version and environment.
+- Moderate — Applicable official guidance without local testing.
+- Weak — Community experience, inference or incomplete logs.
+- None — No citable evidence.
 
-对 `弱` 或 `无` 证据的删除建议必须标记为待确认，不得直接实施。
+Mark removal proposals with weak or absent evidence as needing confirmation. Never apply them directly.
 
-## 重复、依赖与增量判断
+## Duplicates, dependencies and incremental assessment
 
-- 以授权根和可核实的实际文件标识对账，保留原路径别名与项目归属。Windows 先核对卷、文件身份和大小写行为，不能只按小写或脱敏显示路径合并。相同文本、同一物理文件和同一加载入口是三种不同结论。
-- 比较同名技能时，先查主文、配套元数据、相对路径集合、脚本与子文档，再查入口、调用名、版本、更新来源和禁用状态。即使整包一致，也要先核实移除会影响的客户端与项目。
-- 区分本地引用、远端资料、示例路径、动态引用和目录同包关系。检查引用目标是否真实存在、是否越过授权根，有待确认的链接不跟随。按引用方向反查受影响入口，循环依赖按已访问集合与预算终止。
-- 只有前后范围、排除项、权限、比较口径和覆盖情况可比时，才判定新增、删除或未变化。缺失的子树、跳过项、读取失败和不完整快照标记未知，不能据此判定删除。没有历史状态时按首次盘点报告。
-- 子文档、脚本或元数据变化需要复核上游入口。模型、客户端、权限、工具和加载顺序变化需要重验受影响行为，即使文件指纹一致。脚本只提供候选证据，规则必要性仍要结合任务人工判断。
+- Reconcile authorized roots using verifiable file identities. Preserve path aliases and project ownership. On Windows, verify volume, file identity and case behavior before merging. Lowercased or redacted display paths alone are insufficient. Distinguish identical text, the same physical file and the same loading entry.
+- Compare same-name skills by main text, metadata, relative path sets, scripts and subdocuments, then by entry points, invocation names, versions, update sources and disabled status. Even for identical packages, verify affected clients and projects before removal.
+- Distinguish local references, remote material, example paths, dynamic references and shared package membership. Check existence and authorized root boundaries. Skip unresolved links. Trace affected callers against reference direction and bound cycles with visited sets and budgets.
+- Classify additions, deletions or unchanged items only across comparable scopes, exclusions, permissions, criteria and coverage. Mark missing subtrees, skipped items, read failures and incomplete snapshots unknown. Never infer deletion from these gaps. Report a first inventory when history is absent.
+- Review upstream entries after changes to subdocuments, scripts or metadata. Retest affected behavior after model, client, permission, tool or loading-order changes even with identical file hashes. Scripts identify candidates. Assess necessity manually against actual tasks.

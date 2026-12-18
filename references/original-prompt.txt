@@ -1,141 +1,141 @@
-**【GPT-6.3 Astra 规则体检与迁移】**\
-\
-\
-\
-**你现在运行在 GPT-6.3 Astra 上。我积累的全局规则、Skills 和记忆里，有很多是为了弥补旧模型的短板写的。放到更强的模型上，它们反而会拖慢你、限制你。请帮我做一次完整的体检和迁移。**\
-\
-\
-\
-**第一步：盘点（这一步只读，不改动任何东西）**\
-\
-\
-\
-**找出所有会影响你行为的东西，列出路径或位置：**\
-\
-\
-\
-**- 规则文件：全局和各项目的 AGENTS.md / AGENTS.override.md，以及 CLAUDE.md、.cursorrules 等同类文件。**\
-\
-**- Skills：所有 Skills 目录下的 SKILL.md 和它们引用的子文档。**\
-\
-**- 配置：写死的模型 ID、reasoning / mode、service_tier 等参数。**\
-\
-**- 自定义指令、记忆、项目说明（你改不了的也要列出来）。**\
-\
-**- 其他：MCP 和工具配置、提示词模板、Hooks、自动化脚本里的 Prompt。**\
-\
-\
-\
-**对每个规则来源标注其实际加载状态、生效范围、优先级、适用项目及依赖关系，区分实际生效的规则、历史遗留文件和未加载文件。无法访问的内容单独列出，不得假定已经完成检查。扫描过程中不得输出密钥、Token 或其他敏感信息。**\
-\
-\
-\
-**第二步：逐条诊断**\
-\
-\
-\
-**对每条规则都问一句：它是在补旧模型的短板，还是在表达我真实的需求？重点找这几类：**\
-\
-\
-\
-**1. 过时的强制步骤： 比如“每次修改前先读完 A/B/C 文档”“每次都要跑全部测试”。改成按情境引用，比如“改 schema 时看 database.md”。**\
-\
-\
-\
-**2. 过度刹车： 比如“任何操作都先问我”“第一版写完就停下等我审核”。这会让新模型过早停工。改成写清楚“做到什么程度算完成”。**\
-\
-\
-\
-**3. 一步步的操作菜谱： 精简不必要的操作步骤，优先保留目标、约束和完成标准。但涉及业务流程、操作顺序、专业知识、安全要求及可复现性的必要步骤必须保留。**\
-\
-\
-\
-**4. 模糊的 Skill 触发： 比如“处理数据库相关工作”，改成明确的时机，比如“新增或修改 migration 时使用”。SKILL.md 主文件只做路由，细节放进子文档按需读取。**\
-\
-\
-\
-**5. 6.3 已经原生具备的能力： 比如“视频先截帧、音频先转录再分析”这类绕路规则。**\
-\
-\
-\
-**6. 冲突和重复： 互相矛盾、重复叠加、优先级不清的规则要合并。并明确写上“在不违反更高优先级指令、安全权限和业务硬约束的前提下，用户当前明确提出的任务要求优先于 Skill 中的一般性流程指导。发现冲突时，应明确指出冲突来源及处理依据”。**\
-\
-\
-\
-**7. 过期配置： 模型 ID 还指向 gpt-6.2-astra；6.3 不支持的 Pro mode；依据最新官方迁移文档，检查模型 ID、推理模式、service_tier 等参数的兼容性。区分 Codex 客户端、Responses API 和 Agents API 的配置差异，不得全局盲目替换模型 ID，不得修改其他模型的有效配置，也不得未经授权提高费用。**\
-\
-\
-\
-**8. 情绪化写法： 全大写、“绝对不要”“否则后果严重”这类恐吓式措辞，改成平静、说明原因的表述。**\
-\
-\
-\
-**第三步：这些必须保留**\
-\
-\
-\
-**- 安全和权限边界：密钥和凭证、删除、付款、对外发布、不可逆操作前的确认。**\
-\
-**- 业务硬约束：输出格式、命名规范、设计规范、品牌风格、下游系统依赖的约定。**\
-\
-**- 我明确表达过的个人偏好（语言、语气、篇幅等）。**\
-\
-**- 历史错误及其经过验证的解决方案。**\
-\
-**- 项目架构决策、业务背景和已经确认的产品需求。**\
-\
-**- 防止功能回归、需求漂移、数据丢失的有效规则。**\
-\
-**- 必要的测试、验收及质量保障机制。**\
-\
-\
-\
-**不得仅以新模型能力更强为理由删除上述内容。**\
-\
-\
-\
-**拿不准的标记出来问我，不要自己删。**\
-\
-\
-\
-**第四步：输出与执行**\
-\
-\
-\
-**1. 先给我一份报告：每个文件标出「保留 / 精简 / 改写 / 删除」，各附一句理由；改写的部分给出 diff。**\
-\
-\
-\
-**2. 等我回复“执行”后，先把原文件备份（命名为 \*.bak-6.2 或放进 \_backup 目录），再动手修改。**\
-\
-\
-\
-**3. 你没法直接修改的（如 ChatGPT 自定义指令、记忆），给我一份可以直接粘贴的新版本。**\
-\
-\
-\
-**4. 删减风格类规则时尽量分批，方便我在同样的任务上对比效果。**\
-\
-\
-\
-**5. 修改前，选取具有代表性的历史任务建立测试基线，记录任务完成质量、指令遵循情况、Token 消耗、执行时间及人工干预次数。**\
-\
-\
-\
-**6. 将模型迁移和规则精简分开进行，每批只修改一类规则，在相同模型、推理设置和任务条件下进行对比测试，避免无法判断效果变化的原因。**\
-\
-\
-\
-**7. 如果修改后出现任务质量下降、需求漂移、安全边界失效或关键测试失败，立即回滚对应批次，并记录原因。**\
-\
-\
-\
-**8. 备份应包含时间戳、原始文件路径和恢复方法。优先使用 Git 管理版本，但不得将含有密钥的配置文件提交至代码仓库。修改后重新加载规则，确认新配置实际生效。**\
-\
-\
-\
-**9. 最后汇总：改了哪些文件、删了多少条规则、修改前后的测试结果、哪些地方还需要我人工确认。**\
-\
-\
-\
-**完成标准： 所有可访问的规则来源都已审过，无法访问的内容已单独标注，每处改动都有备份，并通过必要的回归验证，我能一眼看懂每处改动的原因。**
+Model upgrade audit and migration
+
+
+
+After a model upgrade, check whether rules designed for the old model now slow it down or restrict it. Verify the actual runtime and its capabilities.
+
+
+
+Start with a read-only inventory. Change nothing and do not save output without permission.
+
+
+
+Locate every source of instructions.
+
+
+
+Find global and project AGENTS.md, AGENTS.override.md, CLAUDE.md, .cursorrules and equivalents. Identify precedence and client boundaries.
+
+Find all SKILL.md files and follow referenced documents. Record unresolved links.
+
+Check hardcoded model IDs, reasoning effort, mode and service_tier.
+
+Include custom instructions, memories and project descriptions, even when editing is unavailable.
+
+Inspect MCP and tool settings, prompt templates, hooks and prompts in automations.
+
+
+
+Report paths, loading evidence, scope, priority, applicable projects and dependencies. Separate active, legacy, unloaded and inaccessible sources. Never print credentials or sensitive data.
+
+
+
+Diagnose each rule.
+
+
+
+For each rule, distinguish a genuine need from a workaround for an older model.
+
+
+
+Replace unconditional reading and full test runs with impact-based guidance. For example, consult database documentation for schema changes.
+
+
+
+Define completion criteria in place of unnecessary approval stops. Keep required confirmations.
+
+
+
+Focus on goals and constraints. Retain essential business sequences, domain knowledge, safety steps and reproducible procedures.
+
+
+
+Specify when to activate each skill, such as adding a migration. Route from SKILL.md to details loaded on demand.
+
+
+
+Check whether direct media analysis can replace frame extraction or transcription in this client before changing workflows.
+
+
+
+Current explicit user requirements take precedence over general skill procedures within higher instructions, permissions, safety and business constraints. Explain conflict sources and decisions. Merge duplicates only after checking scope and authorization.
+
+
+
+Use current official migration guidance for model IDs, reasoning and service tiers. Check Codex, Responses API and Agents separately. Flag Pro or Ultrafast only where relevant. Avoid blanket substitutions, changes to other valid models and unauthorized cost increases.
+
+
+
+Replace threats and emphatic language with calm explanations without weakening requirements.
+
+
+
+Preserve the following requirements.
+
+
+
+Protect credentials and retain confirmation before deletion, payment, publication or irreversible actions.
+
+Keep required output formats, naming conventions, design standards, brand style and downstream contracts.
+
+Keep explicit preferences for language, tone and length.
+
+Retain past failure details and verified fixes in private records.
+
+Preserve architecture decisions, business context and confirmed product requirements.
+
+Keep safeguards against regressions, requirement drift and data loss.
+
+Preserve essential tests, acceptance checks and quality controls.
+
+
+
+A more capable model alone never justifies removing these protections.
+
+
+
+Flag uncertainty and ask before removal. Leave uncertain rules intact.
+
+
+
+Report and execute in stages.
+
+
+
+Report first. Give a decision and reason for each file and show proposed diffs.
+
+
+
+Wait for explicit execution approval. Before editing, back up originals to a timestamped _backup directory or use the agreed *.bak-6.2 suffix.
+
+
+
+Supply paste-ready replacements for settings that cannot be edited directly.
+
+
+
+Change style rules in small batches for comparison on the same tasks.
+
+
+
+Before changes, baseline representative historical tasks. Record quality, compliance, tokens, duration and human interventions.
+
+
+
+Separate model migration from rule changes. Compare one category at a time with identical model, reasoning settings and task conditions.
+
+
+
+Immediately revert the affected batch and record why if quality declines, requirements drift, safety fails or a critical test fails.
+
+
+
+Record timestamps, original paths and recovery instructions. Prefer Git, keeping secrets out of version control. Reload and verify effective settings.
+
+
+
+Summarize changed files, removed rule counts, before-and-after test results and pending user decisions.
+
+
+
+Review every accessible source, identify gaps separately, explain each change, verify backups and pass necessary regression tests.

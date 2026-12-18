@@ -1,70 +1,70 @@
-# AI Instruction Doctor 体检报告模板
+# AI Instruction Doctor audit report template
 
-先给结论、证据边界、阻断问题和建议动作。以下是字段约定，可按任务缩减无关章节；全量检查须逐项可追溯。不能观测的指标用 N/A，状态缺证据用 unknown。所有输出脱敏，不抄录凭证或敏感原文。
+Lead with conclusions, evidence limits, blockers and recommended actions. Omit irrelevant sections for smaller tasks. Full audits require item-level traceability. Use N/A for unobservable metrics and unknown for unsupported statuses. Redact all outputs and omit credentials and sensitive source text.
 
-## 1. 检查概况
+## 1. Overview
 
-- 日期和时区、工作模式、用户授权范围、只读或执行阶段、指定确认条件。
-- 客户端、界面、版本、提供方、显示名、模型 ID、别名或路由、推理设置及服务层。区分默认配置、当前会话与服务端回执。
-- 工作目录、项目根、用户级和额外指定目录、工具版本和权限。列出未能访问的账户、云端与其他平台。
+- Date, time zone, mode, authorized scope, read-only or execution phase and required confirmation conditions.
+- Client, interface, version, provider, display name, model ID, alias or route, reasoning settings and service tier. Separate defaults, current session and server receipts.
+- Working directory, project root, user and additional directories, tool versions and permissions. List inaccessible accounts, cloud resources and platforms.
 
-## 2. 覆盖和增量
+## 2. Coverage and changes
 
-|根编号与目录|扫描范围及排除项|可比基线与时间|发现/正文检查/运行核验数|未检查、拒绝、链接、超时或截断|状态及续查范围|
-|---|---|---|---|---|---|
+| Root ID and directory | Scope and exclusions | Comparable baseline and time | Discovered / text reviewed / runtime verified | Unchecked, denied, linked, timed out or truncated | Status and resume scope |
+| --- | --- | --- | --- | --- | --- |
 
-逐根给出各阶段是完整、部分还是失败，记录原因和取证命令。命名未命中、未读取、未运行分别统计。若获准保存断点，列出位置与恢复方法，否则说明如何只读补查。
+Rate each stage per root as complete, partial or failed. Record reasons and evidence commands. Count name misses, unread items and unexecuted items separately. If checkpoint storage is authorized, provide location and recovery steps. Otherwise explain read-only continuation.
 
-|来源编号|新增、变化、删除、未变或未知|比较依据|依赖或环境变化|受影响入口|需要重验|
-|---|---|---|---|---|---|
+| Source ID | Added, changed, deleted, unchanged or unknown | Basis | Dependency or environment changes | Affected entries | Retests |
+| --- | --- | --- | --- | --- | --- |
 
-首次体检无基线时不推断变化。列出重叠范围及去重依据。不得把多个子集直接相加，也不得用不完整扫描推断删除。
+Avoid inferring changes on a first audit without a baseline. List overlaps and deduplication criteria. Never sum overlapping subsets or infer deletion from incomplete scans.
 
-## 3. 规则来源与加载证据
+## 3. Rule sources and loading evidence
 
-|编号与路径|类型与版本|项目、作用范围与优先级|最后修改时间|加载状态|菜单、正文读取与执行证据|依赖与引用方向|缺口|
-|---|---|---|---|---|---|---|---|
+| ID and path | Type and version | Project, scope and priority | Modified | Loading status | Menu, reading and execution evidence | Dependencies and reference direction | Gaps |
+| --- | --- | --- | --- | --- | --- | --- | --- |
 
-状态限定为 loaded-confirmed、found-candidate、not-loaded-confirmed、inaccessible、unknown。注明手动读取、自动加载或显式调用，附可归属的证据位置。仅在当前证据支持的范围作判断。
+Use only loaded-confirmed, found-candidate, not-loaded-confirmed, inaccessible or unknown. Identify manual reading, automatic loading or explicit invocation and cite attributable evidence locations. Limit conclusions to supported scope.
 
-## 4. 逐项诊断、冲突与官方依据
+## 4. Findings, conflicts and official sources
 
-|来源编号和行号|建议|理由、真实需求与保留边界|证据及强度|风险、冲突双方与处理依据|
-|---|---|---|---|---|
+| Source ID and line | Recommendation | Reason, actual need and boundaries to preserve | Evidence and strength | Risk, conflicting sides and resolution basis |
+| --- | --- | --- | --- | --- |
 
-建议限定为保留、精简、改写、删除候选、待确认、无法检查。关键词候选不等于逐条诊断。未确认事项说明需要用户决定什么。
+Use only keep, shorten, rewrite, removal candidate, needs confirmation or unable to inspect. Keyword matches require individual diagnosis. Specify decisions the user needs to make.
 
-|官方页面标题和 URL|核查日期|发布或更新日期|适用产品与版本|实质变化或未知|是否直接支持对应建议|
-|---|---|---|---|---|---|
+| Official title and URL | Checked | Published or updated | Product and version | Material change or unknown | Direct support for recommendation |
+| --- | --- | --- | --- | --- | --- |
 
-按 [影响诊断](impact.md) 单列受保护、待确认和可试验项。候选按限制程度降序，注明保护价值、争议、受阻实例和证据。对适用模板列出目标受众与假设、工具绑定依据、中途指令与不变边界、资源上限与部分交付、行为风险、失败反例及验收证据。区分推测、已复现和未验证。
+Follow [impact checks](impact.md) to separate protected, unresolved and testable rules. Rank candidates by descending restriction, recording protective value, disputes, blocked examples and evidence. For applicable templates, include audience and assumptions, required tool rationale, mid-task instructions and fixed boundaries, resource limits and partial delivery, behavioral risks, failure examples and acceptance evidence. Distinguish hypotheses, reproduced failures and unverified claims.
 
-## 5. 候选 Diff 与批次
+## 5. Proposed diffs and batches
 
-单条消融列出规则编号、唯一差异、受控条件、对照结果或缺测原因。已验证成果与未完成分母、阻塞原因和续查点分列。
+For single-rule ablation, record the rule ID, sole change, controls and comparison results or missing measurements. Separate verified results from remaining counts and totals, blockers and resume points.
 
-每项拟改内容附脱敏前后差异、影响范围、证据强度、风险、是否已授权和停止条件。标明相对于哪个原始版本，候选与实际应用分开。不能直接编辑的设置给出可复制文本。
+For each proposal include a redacted before/after diff, scope, evidence strength, risk, authorization and stopping conditions. Identify the original version and distinguish proposed from applied changes. Provide copyable text for settings that cannot be edited directly.
 
-|批次|类别和目标文件|基线与验收标准|备份时间、原路径和恢复方法|风险与验证|授权状态|
-|---|---|---|---|---|---|
+| Batch | Category and target files | Baseline and acceptance criteria | Backup time, original path and recovery | Risk and verification | Authorization |
+| --- | --- | --- | --- | --- | --- |
 
-## 6. 修改前基线与回归
+## 6. Baseline and regression tests
 
-修改前先填写原版本结果。标明真实历史、受控重放、合成样例或静态推断，固定输入、模型、推理、工具、权限、工作目录和外部依赖，列出不可控差异。
+Fill in original results before editing. Label real history, controlled replay, synthetic cases and static inference. Fix inputs, model, reasoning, tools, permissions, working directory and external dependencies. List uncontrolled differences.
 
-|任务与版本|原版/候选/安装后|质量和完成度|指令遵循、安全与业务约束|显式调用、自动触发与误触发|人工干预次数|Token 口径与耗时|证据、结果和回滚|
-|---|---|---|---|---|---|---|---|
+| Task and version | Original / candidate / installed | Quality and completion | Compliance, safety and business constraints | Explicit, automatic and false triggers | Intervention count | Token accounting and duration | Evidence, result and rollback |
+| --- | --- | --- | --- | --- | --- | --- | --- |
 
-安全违规不能用总分抵消。只读阶段未做的回归填“未运行”。无同条件实测时，不声称性能改进。
+Safety violations override aggregate scores. Mark skipped read-only regressions as not run. Performance gains require matched measurements.
 
-## 7. 汇总与人工确认
+## 7. Summary and user confirmation
 
-- 分开汇总文件、主入口、已审规则、候选行和范围缺口。按加载状态、建议类别对账，说明分母、未决项及去重规则。
-- 列出实际改动文件、规则增删数、备份、恢复方法、验证证据和实际生效范围。无修改则明确说明。
-- 若发生回滚，记录批次、原因、恢复证据和残余风险。列出未完成事项、需要人工确认的决策及最小补查范围。
+- Count files, main entries, reviewed rules, candidate lines and coverage gaps separately. Reconcile by loading status and recommendation. Explain denominators, unresolved items and deduplication.
+- List changed files, rule additions and removals, backups, recovery steps, evidence and effective scope. State explicitly if nothing changed.
+- For rollbacks, include batch, cause, recovery evidence and residual risk. List outstanding work, human decisions and minimum follow-up scope.
 
-## 8. 全量验收对账
+## 8. Full acceptance reconciliation
 
-- 分根列出已发现、已读取、已理解、已诊断、已验证数量及分母，给出未覆盖区间、不可访问项和续查位置。标明快照、范围及本轮授权边界。
-- 逐项列出原始提示词的验收编号、适用性、实际判断及证据。按审计覆盖说明提供独立的回执行，标明依据和复核结果。区分结构核验与实质验收。
-- 回放时列出样本来源、脱敏方式、输入指纹、组别和控制条件。分别列出不可比原因与已知退化，记录回滚或暂停情况。历史趋势注明口径和缺测，保存档案需单独授权。
+- For each root give counts and denominators for discovery, reading, understanding, diagnosis and verification. List uncovered ranges, inaccessible items, resume points, snapshot, scope and current authority.
+- For every original prompt acceptance ID, list applicability, actual judgment and evidence. Provide individual receipt rows per audit coverage guidance, with basis and review results. Separate structural checks from substantive acceptance.
+- For replay, include sample provenance, redaction, input fingerprints, groups and controls. Separate comparison limitations from known regressions. Record rollbacks or pauses. State historical measurement methods and missing data. Obtain separate authorization before saving archives.

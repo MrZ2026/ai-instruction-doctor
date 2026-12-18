@@ -15,8 +15,8 @@ from doctor_state import digest
 from doctor_queue import STAGES, worklist
 
 ROOT = Path(__file__).resolve().parents[1]
-ORIGINAL = 'd746f6b518ac4c8464296d222f24dd2780ad2cb6568c395ea790ff816c1026c5'
-MAPPING = 'e37fa742af42f92146156bbcff91fffc67476489f91661aa7821a2136dbc8cb2'
+ORIGINAL = 'fb461216534eb868b9d2f033abdd86adba4a4d17868efe41c18b586837340dc3'
+MAPPING = '2e47f56383cdb897b6b7834040e7914f6cd39fecbe530310ff16b3fd06e9c5e8'
 
 DECISIONS = {'keep', 'simplify', 'rewrite', 'delete-candidate', 'confirm', 'unavailable'}
 MAX_INPUT = 32 * 1024 * 1024

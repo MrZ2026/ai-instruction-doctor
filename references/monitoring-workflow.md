@@ -1,50 +1,36 @@
-# 官方规范持续监测工作流
+# Monitoring official specifications
 
-## 重要边界
+## Key boundary
 
-Skill 只在 Agent
-被调用时执行，不会自动在后台持续运行。持续监测必须由独立的定时任务、CI
-工作流或后台 Agent 承担。
+The skill runs only when the agent is invoked. Continuous monitoring requires a separate scheduled task, CI workflow or background agent.
 
-## 监测范围
+## Monitoring scope
 
-优先关注： - 新模型发布和模型迁移指南； -
-官方推荐的提示词与上下文管理实践； - AGENTS.md、CLAUDE.md、GEMINI.md
-等指令文件机制； - Agent Skills 标准、Skill 元数据和加载机制； -
-Memory、MCP、Hooks、权限和沙箱行为； - 模型
-ID、推理参数、服务档位和弃用配置。
+Prioritize new models and migration guides, official prompting and context guidance, instruction file behavior (AGENTS.md, CLAUDE.md, GEMINI.md), Agent Skills standards, metadata and loading, Memory, MCP, Hooks, permissions, sandbox behavior, model IDs, reasoning settings, service tiers and deprecated configuration.
 
-## 推荐流程
+## Recommended workflow
 
-1.  读取官方来源登记表。
-2.  检查官方 changelog、release
-    notes、文档索引、官方仓库变更或页面正文。
-3.  获取当前版本页面并与上次保存的基线比较。
-4.  过滤导航、拼写、样式等无实质影响的变化。
-5.  对实质变化标记平台、版本、受影响配置和相关规则。
-6.  调用规则审计流程，仅检查受影响范围。
-7.  输出影响报告和建议 Diff。
-8.  等待用户授权后执行修改。
+1. Read the official source registry.
+2. Check official changelogs, release notes, documentation indexes, repository changes or page text.
+3. Compare the current page with the last saved baseline.
+4. Filter out cosmetic, navigation and spelling changes with no material effect.
+5. Label material changes by platform, version, affected configuration and related rules.
+6. Audit affected rules only.
+7. Report impact and propose a diff.
+8. Wait for user authorization before editing.
 
-## 监测报告字段
+## Monitoring report fields
 
--   核查日期；
--   官方来源与链接；
--   事件/文档更新时间；
--   变化前后；
--   适用平台、产品和版本；
--   是否影响当前资产；
--   证据强度；
--   建议保留、精简、改写或删除候选；
--   是否需要用户行动。
+- Check date, official source and link, event or document update time.
+- Before and after, applicable platform, product and version.
+- Impact on current assets and evidence strength.
+- Recommendation to keep, shorten, rewrite or consider removal.
+- Any required user action.
 
-## 自动化任务建议
+## Automation recommendations
 
-可以建立一个每周或每两周运行的独立任务，按用户选定的频率检查
-OpenAI、Anthropic、Google
-的官方更新。默认只推送实质性变化；没有重要变化时不推送。
+Consider a separate weekly or biweekly task for official OpenAI, Anthropic and Google updates at the user's chosen frequency. By default, send notifications only for material changes.
 
-创建自动化之前必须确认： - 监测来源； - 检查频率； - 通知渠道； -
-是否允许自动创建本地变更分支或报告文件。
+Before scheduling, confirm sources, frequency, notification channel and permission to create local branches or report files.
 
-即使用户授权持续监测，也不代表授权自动修改规则。自动化默认只报告，不写入用户配置。
+Monitoring permission grants no authority to edit rules. Default to reports only and leave user configuration unchanged.
